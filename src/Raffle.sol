@@ -16,16 +16,13 @@ contract Raffle is VRFConsumerBaseV2Plus {
     error Raffle_SendMoreToEnterRaffle();
     error Raffle_TransferFailed();
     error Raffle_RaffleNotOpen();
-    error Raffle_upKeepNeeded(
-        uint256 balance,
-        uint256 playersLength,
-        uint256 raffleState
-    );
+    error Raffle_upKeepNeeded(uint256 balance, uint256 playersLength, uint256 raffleState);
 
     /* Type Declarations */
     enum RaffleState {
         OPEN, // in enum every parameter is converted to integer like this convert to ---0
         CALCULATING // in this ---- 1
+
     }
 
     /* State Variable */
@@ -95,11 +92,12 @@ contract Raffle is VRFConsumerBaseV2Plus {
      * @return - ignored
      *
      */
-    function checkUpkeep(
-        bytes memory /* checkData*/
-    ) public view returns (bool upKeepNeeded, bytes memory /* performData */) {
-        bool timeHasPassed = ((block.timestamp - s_lastTimeStamp) >=
-            i_interval);
+    function checkUpkeep(bytes memory /* checkData*/ )
+        public
+        view
+        returns (bool upKeepNeeded, bytes memory /* performData */ )
+    {
+        bool timeHasPassed = ((block.timestamp - s_lastTimeStamp) >= i_interval);
         bool isOpen = s_rafflestate == RaffleState.OPEN;
         bool hasBalance = address(this).balance > 0;
         bool hasPlayers = s_players.length > 0;
@@ -110,28 +108,21 @@ contract Raffle is VRFConsumerBaseV2Plus {
     //1. Get a Random Number
     //2. Use a RandomNumber to Pick a Player
     //3. Be Automatically Called
-    function performUpkeep(bytes calldata /* performData*/) external {
-        (bool upKeepNeeded, ) = checkUpkeep("");
+    function performUpkeep(bytes calldata /* performData*/ ) external {
+        (bool upKeepNeeded,) = checkUpkeep("");
         if (!upKeepNeeded) {
-            revert Raffle_upKeepNeeded(
-                address(this).balance,
-                s_players.length,
-                uint256(s_rafflestate)
-            );
+            revert Raffle_upKeepNeeded(address(this).balance, s_players.length, uint256(s_rafflestate));
         }
 
         s_rafflestate = RaffleState.CALCULATING;
-        VRFV2PlusClient.RandomWordsRequest memory request = VRFV2PlusClient
-            .RandomWordsRequest({
-                keyHash: i_keyHash,
-                subId: i_subscriptionId,
-                requestConfirmations: REQUEST_CONFIRMATIONS,
-                callbackGasLimit: i_callbackGasLimit,
-                numWords: NUM_WORDS,
-                extraArgs: VRFV2PlusClient._argsToBytes(
-                    VRFV2PlusClient.ExtraArgsV1({nativePayment: false})
-                )
-            });
+        VRFV2PlusClient.RandomWordsRequest memory request = VRFV2PlusClient.RandomWordsRequest({
+            keyHash: i_keyHash,
+            subId: i_subscriptionId,
+            requestConfirmations: REQUEST_CONFIRMATIONS,
+            callbackGasLimit: i_callbackGasLimit,
+            numWords: NUM_WORDS,
+            extraArgs: VRFV2PlusClient._argsToBytes(VRFV2PlusClient.ExtraArgsV1({nativePayment: false}))
+        });
         uint256 requestId = s_vrfCoordinator.requestRandomWords(request);
         emit RequestedRaffleWinner(requestId);
     }
@@ -139,7 +130,8 @@ contract Raffle is VRFConsumerBaseV2Plus {
     // CEI method.  C -- CHECKS, E -- EFFECTS, I --INTERACTIONS
     function fulfillRandomWords(
         uint256,
-        /*requestId*/ uint256[] calldata randomWords
+        /*requestId*/
+        uint256[] calldata randomWords
     ) internal override {
         //checks -- checks are basically requires, conditionals
 
@@ -153,7 +145,7 @@ contract Raffle is VRFConsumerBaseV2Plus {
         emit WinnerPicked(s_recentWinner); // this is internal nothing to do with the external communication
 
         //Interactions (External Contract State Change)
-        (bool success, ) = recentWinner.call{value: address(this).balance}(""); // to find the winner amount
+        (bool success,) = recentWinner.call{value: address(this).balance}(""); // to find the winner amount
         if (!success) {
             revert Raffle_TransferFailed();
         }
@@ -174,11 +166,11 @@ contract Raffle is VRFConsumerBaseV2Plus {
         return s_players[indexOfPlayer];
     }
 
-    function getLastTimeStamp() external view returns(uint256) {
+    function getLastTimeStamp() external view returns (uint256) {
         return s_lastTimeStamp;
     }
 
-    function getRecentWinner() external view returns(address) {
+    function getRecentWinner() external view returns (address) {
         return s_recentWinner;
     }
 }
